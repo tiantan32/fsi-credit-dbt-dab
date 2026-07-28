@@ -1,0 +1,2 @@
+## requirements-dev.txt: dependencies for local dbt development.
+dbt-databricks>=1.8.0,<2.0.0

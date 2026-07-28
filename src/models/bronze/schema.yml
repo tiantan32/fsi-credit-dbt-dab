@@ -1,0 +1,25 @@
+version: 2
+
+models:
+  - name: credit_bureau_bronze
+    description: "Raw credit bureau data ingested from the volume (JSON)."
+  - name: customer_bronze
+    description: "Raw customer / KYC data ingested from the volume (CSV)."
+    columns:
+      - name: id
+        description: "Customer identifier."
+        data_tests:
+          - not_null
+  - name: relationship_bronze
+    description: "Raw bank-to-customer relationship data (CSV)."
+  - name: account_bronze
+    description: "Raw account data from internal banking systems (CSV)."
+    columns:
+      - name: id
+        description: "Account identifier."
+        data_tests:
+          - not_null
+  - name: fund_trans_bronze
+    description: "Raw fund-transfer transactions (JSON, originally from Kafka)."
+  - name: telco_bronze
+    description: "Raw telco partner data (JSON), alternative credit signal."

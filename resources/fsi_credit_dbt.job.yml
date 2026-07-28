@@ -1,0 +1,57 @@
+resources:
+  jobs:
+    fsi_credit_dbt_job:
+      name: "fsi_credit_dbt_job_${bundle.target}"
+      max_concurrent_runs: 1
+
+      trigger:
+        # Run once per day, one day after the previous run.
+        # See https://docs.databricks.com/api/workspace/jobs/create#trigger
+        periodic:
+          interval: 1
+          unit: DAYS
+
+      #email_notifications:
+      #  on_failure:
+      #    - your_email@example.com
+
+      tasks:
+        # -------------------------------------------------------------------
+        # Task 1: Stage raw data into the UC volume (reused FSI setup notebook).
+        # Downloads the credit-decisioning source files if the volume is empty.
+        # -------------------------------------------------------------------
+        - task_key: stage_raw_data
+          max_retries: 0
+          notebook_task:
+            notebook_path: ../src/_resources/00-setup.py
+            base_parameters:
+              reset_all_data: "false"
+              catalog: ${var.catalog}
+              schema: ${var.schema}
+              volume_name: ${var.volume_name}
+          environment_key: serverless_env
+
+        # -------------------------------------------------------------------
+        # Task 2: Build the dbt medallion (bronze -> silver -> gold) + tests.
+        # `dbt build` runs models, seeds, snapshots, and data tests in order.
+        # -------------------------------------------------------------------
+        - task_key: dbt_build
+          depends_on:
+            - task_key: stage_raw_data
+          environment_key: serverless_env
+          dbt_task:
+            project_directory: ../
+            # dbt profile lives in dbt_profiles/profiles.yml (relative to project dir).
+            profiles_directory: dbt_profiles/
+            commands:
+              - "dbt deps --target=${bundle.target}"
+              - "dbt seed --target=${bundle.target}"
+              - "dbt build --target=${bundle.target}"
+
+      environments:
+        - environment_key: serverless_env
+          spec:
+            # Latest serverless base environment version.
+            environment_version: "4"
+            dependencies:
+              - dbt-databricks>=1.8.0,<2.0.0

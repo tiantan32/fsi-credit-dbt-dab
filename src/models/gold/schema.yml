@@ -1,0 +1,28 @@
+version: 2
+
+models:
+  - name: credit_bureau_gold
+    description: "Cleaned credit bureau data (rows with null CUST_ID removed)."
+    columns:
+      - name: CUST_ID
+        description: "Customer identifier from the credit bureau."
+        data_tests:
+          - not_null
+  - name: fund_trans_gold
+    description: "Per-customer fund-transfer features over 3/6/12-month windows."
+    columns:
+      - name: cust_id
+        description: "Customer key."
+        data_tests:
+          - not_null
+          - unique
+  - name: telco_gold
+    description: "Telco partner data enriched with the internal customer id."
+  - name: customer_gold
+    description: "Comprehensive customer profile with account aggregations."
+    columns:
+      - name: cust_id
+        description: "Customer key."
+        data_tests:
+          - not_null
+          - unique

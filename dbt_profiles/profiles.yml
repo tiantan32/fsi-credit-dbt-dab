@@ -1,0 +1,43 @@
+# dbt profile used by the deployed Databricks dbt job.
+#
+# When running dbt locally you should instead create your own ~/.dbt/profiles.yml
+# via `dbt init` (see README.md). The DBT_HOST / DBT_ACCESS_TOKEN env vars below
+# are injected automatically by Databricks when the job runs the dbt_task.
+#
+# NOTE: catalog/schema here must match the bundle vars in databricks.yml for the
+# corresponding target, because dbt cannot read DAB variables.
+fsi_credit_dbt:
+  target: dev
+  outputs:
+
+    dev:
+      type: databricks
+      method: http
+      catalog: ttan_demo_catalog_main
+      schema: fsi_credit_dbt
+      # HTTP path of the SQL warehouse dbt runs against. Defaults to the shared
+      # "Serverless Starter Warehouse"; override with the DBT_HTTP_PATH env var.
+      http_path: "{{ env_var('DBT_HTTP_PATH', '/sql/1.0/warehouses/11d6beea79229431') }}"
+      host: "{{ env_var('DBT_HOST') }}"
+      token: "{{ env_var('DBT_ACCESS_TOKEN') }}"
+      threads: 4
+
+    staging:
+      type: databricks
+      method: http
+      catalog: ttan_demo_catalog_staging
+      schema: fsi_credit_dbt
+      http_path: "{{ env_var('DBT_HTTP_PATH', '/sql/1.0/warehouses/11d6beea79229431') }}"
+      host: "{{ env_var('DBT_HOST') }}"
+      token: "{{ env_var('DBT_ACCESS_TOKEN') }}"
+      threads: 4
+
+    prod:
+      type: databricks
+      method: http
+      catalog: ttan_demo_catalog_main
+      schema: fsi_credit_dbt
+      http_path: "{{ env_var('DBT_HTTP_PATH', '/sql/1.0/warehouses/11d6beea79229431') }}"
+      host: "{{ env_var('DBT_HOST') }}"
+      token: "{{ env_var('DBT_ACCESS_TOKEN') }}"
+      threads: 8

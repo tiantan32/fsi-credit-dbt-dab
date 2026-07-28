@@ -1,0 +1,35 @@
+name: 'fsi_credit_dbt'
+version: '1.0.0'
+config-version: 2
+
+# The profile dbt uses for this project (see dbt_profiles/profiles.yml).
+profile: 'fsi_credit_dbt'
+
+# For Declarative Automation Bundles, everything dbt-related lives under src/,
+# since the project may also hold non-dbt resources.
+model-paths: ["src/models"]
+analysis-paths: ["src/analyses"]
+test-paths: ["src/tests"]
+seed-paths: ["src/seeds"]
+macro-paths: ["src/macros"]
+snapshot-paths: ["src/snapshots"]
+
+clean-targets: # directories removed by `dbt clean`
+  - "target"
+  - "dbt_packages"
+
+# The raw-data volume path, assembled from vars so it can be overridden per target.
+# Bronze models read source files from this volume (staged by the setup job).
+vars:
+  raw_volume_path: "/Volumes/{{ target.catalog }}/{{ target.schema }}/credit_raw_data"
+
+# Materialization strategy per medallion layer. Individual models can override
+# with an in-file `{{ config(...) }}` block.
+models:
+  fsi_credit_dbt:
+    bronze:
+      +materialized: table
+    silver:
+      +materialized: view
+    gold:
+      +materialized: table

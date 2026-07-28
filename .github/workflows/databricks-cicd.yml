@@ -1,0 +1,151 @@
+name: fsi-credit-dbt CI/CD
+
+# Runner choice for Databricks IP ACL
+# ===================================
+# This workflow targets `fe-vm-ttan-vm.cloud.databricks.com`, whose IP ACL
+# blocks vanilla `ubuntu-latest` GitHub-hosted runners with HTTP 403 on any
+# `databricks bundle` call. The lint job (dbt parse) needs no Databricks
+# connection, so it stays on `ubuntu-latest`. Every job that talks to the
+# workspace (`bundle validate` / `deploy` / `run`) uses a self-hosted runner
+# with the label `fsi-credit-cicd`, registered on a host inside the workspace
+# allowlist (your Mac on Databricks VPN works).
+#
+# To switch to the FE IT-managed runners later (when the repo moves to
+# `databricks-field-eng`), replace each `runs-on: [self-hosted, fsi-credit-cicd]`
+# with:
+#   runs-on:
+#     group: databricks-field-eng-protected-runner-group
+#     labels: linux-ubuntu-latest
+#
+# Self-hosted runner setup: see scripts/setup-self-hosted-runner.md.
+#
+# Gates:
+#   PR open/update   -> dbt parse (ubuntu) + bundle validate on staging   (no deploy)
+#   PR merge to main -> deploy + smoke-run on staging                      (auto)
+#   Manual dispatch  -> deploy to prod                                     (BLOCKED until
+#                                                                          the `prod` GH
+#                                                                          Environment
+#                                                                          reviewer approves)
+#
+# The "should this code reach prod?" decision lives HERE, in the prod
+# Environment reviewer assignment. Configure in
+# GitHub Settings -> Environments -> prod -> Required reviewers.
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "databricks.yml"
+      - "dbt_project.yml"
+      - "dbt_profiles/**"
+      - "resources/**"
+      - "src/**"
+      - ".github/workflows/databricks-cicd.yml"
+  push:
+    branches: [main]
+    paths:
+      - "databricks.yml"
+      - "dbt_project.yml"
+      - "dbt_profiles/**"
+      - "resources/**"
+      - "src/**"
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Bundle target to deploy"
+        required: true
+        default: "prod"
+        type: choice
+        options: [staging, prod]
+
+jobs:
+  # ------------------------------------------------------------------
+  # CI: dbt parse. Compiles the whole model DAG and resolves every
+  # ref()/source(), catching broken SQL and dangling references. Needs
+  # no Databricks connection (parse does not run queries), so the env
+  # vars below are throwaway placeholders just so profiles.yml renders.
+  # ------------------------------------------------------------------
+  lint:
+    name: dbt parse
+    if: github.event_name == 'pull_request' || github.event_name == 'push'
+    runs-on: ubuntu-latest
+    env:
+      DBT_HOST: "example.cloud.databricks.com"
+      DBT_ACCESS_TOKEN: "placeholder-not-used-by-parse"
+      DBT_HTTP_PATH: "/sql/1.0/warehouses/placeholder"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install dbt-databricks
+        run: pip install -r requirements-dev.txt
+      - name: dbt deps
+        run: dbt deps --profiles-dir dbt_profiles
+      - name: dbt parse (compile DAG + resolve refs)
+        run: dbt parse --profiles-dir dbt_profiles --target staging
+
+  # ------------------------------------------------------------------
+  # PR check: bundle validates against staging credentials.
+  # ------------------------------------------------------------------
+  validate-staging:
+    name: Validate bundle (staging)
+    if: github.event_name == 'pull_request'
+    # Self-hosted runner (label fsi-credit-cicd) registered on a host inside
+    # the workspace IP ACL — see scripts/setup-self-hosted-runner.md.
+    runs-on: [self-hosted, fsi-credit-cicd]
+    needs: lint
+    env:
+      DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST_STAGING }}
+      DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN_STAGING }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: databricks/setup-cli@main
+      - run: databricks bundle validate --target staging
+
+  # ------------------------------------------------------------------
+  # On merge to main: deploy + smoke-run the staging bundle.
+  # The single job stages raw data (task 1) then runs dbt build (task 2).
+  # ------------------------------------------------------------------
+  deploy-staging:
+    name: Deploy to staging
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, fsi-credit-cicd]
+    needs: lint
+    environment:
+      # No reviewer required on staging — see GitHub Settings -> Environments
+      name: staging
+    env:
+      DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST_STAGING }}
+      DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN_STAGING }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: databricks/setup-cli@main
+      - run: databricks bundle validate --target staging
+      - run: databricks bundle deploy --target staging
+      - name: Smoke run (stage raw data -> dbt build)
+        run: databricks bundle run fsi_credit_dbt_job --target staging
+
+  # ------------------------------------------------------------------
+  # Manual dispatch: deploy to prod, gated by the `prod` Environment
+  # reviewer. THIS is the human-in-the-loop approval for releases.
+  # ------------------------------------------------------------------
+  deploy-prod:
+    name: Deploy to prod (manual approval)
+    if: github.event_name == 'workflow_dispatch' && inputs.target == 'prod'
+    runs-on: [self-hosted, fsi-credit-cicd]
+    environment:
+      # Configure in GitHub Settings -> Environments -> prod -> Required reviewers
+      name: prod
+    env:
+      DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST_PROD }}
+      DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN_PROD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: databricks/setup-cli@main
+      - run: databricks bundle validate --target prod
+      - run: databricks bundle deploy --target prod
+      # Deploy only — the scheduled daily trigger runs the dbt job in prod
+      # on its normal cadence. The human decision was already made when the
+      # prod Environment reviewer approved this deploy above.

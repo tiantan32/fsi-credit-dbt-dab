@@ -1,0 +1,17 @@
+version: 2
+
+models:
+  - name: fund_trans_silver
+    description: "Fund transfers enriched with payer/payee customer IDs."
+  - name: customer_silver
+    description: "Customer profile joined to relationship data, with birth_year."
+    columns:
+      - name: cust_id
+        description: "Customer key (from relationship)."
+  - name: account_silver
+    description: "Per-customer account aggregations and USD balances."
+    columns:
+      - name: cust_id
+        description: "Customer key."
+        data_tests:
+          - not_null
