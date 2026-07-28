@@ -77,3 +77,5 @@ dbt build         # or: dbt run / dbt test
 
 * dbt docs: https://docs.getdbt.com/docs/build/projects
 * DAB docs: https://docs.databricks.com/dev-tools/bundles/index.html
+
+<!-- CI/CD end-to-end trigger: verify pipeline -->
