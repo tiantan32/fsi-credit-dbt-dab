@@ -47,8 +47,11 @@ targets:
 
   staging:
     variables:
-      catalog: ttan_demo_catalog_staging
-      schema: fsi_credit_dbt
+      # Use the main catalog (valid managed storage) with a dedicated schema for
+      # isolation. The separate ttan_demo_catalog_staging catalog has a stale
+      # managed storage root and fails volume creation.
+      catalog: ttan_demo_catalog_main
+      schema: fsi_credit_dbt_staging
 
   prod:
     mode: production

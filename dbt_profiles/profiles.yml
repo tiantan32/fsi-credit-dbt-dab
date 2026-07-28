@@ -25,8 +25,8 @@ fsi_credit_dbt:
     staging:
       type: databricks
       method: http
-      catalog: ttan_demo_catalog_staging
-      schema: fsi_credit_dbt
+      catalog: ttan_demo_catalog_main
+      schema: fsi_credit_dbt_staging
       http_path: "{{ env_var('DBT_HTTP_PATH', '/sql/1.0/warehouses/11d6beea79229431') }}"
       host: "{{ env_var('DBT_HOST') }}"
       token: "{{ env_var('DBT_ACCESS_TOKEN') }}"
