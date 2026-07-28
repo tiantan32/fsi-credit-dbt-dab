@@ -27,7 +27,7 @@ https://databricks.atlassian.net/wiki/spaces/UN/pages/4045112025
 
 Self-hosted runners are the right call only when the repo lives outside
 the databricks GH orgs (e.g. a personal-namespace demo like
-github.com/tian-tan_data/fsi-credit-dbt-dab).
+github.com/tiantan32/fsi-credit-dbt-dab).
 
 ## Setup (macOS / Linux)
 
@@ -52,7 +52,7 @@ github.com/tian-tan_data/fsi-credit-dbt-dab).
    curl -o actions-runner-osx-arm64.tar.gz -L \
      https://github.com/actions/runner/releases/download/v2.319.1/actions-runner-osx-arm64-2.319.1.tar.gz
    tar xzf actions-runner-osx-arm64.tar.gz
-   ./config.sh --url https://github.com/tian-tan_data/fsi-credit-dbt-dab \
+   ./config.sh --url https://github.com/tiantan32/fsi-credit-dbt-dab \
                --token <one-time-token-from-GH-UI> \
                --labels fsi-credit-cicd \
                --unattended
@@ -90,10 +90,10 @@ deploy is meant to be gated by a **required reviewer** on the `prod`
 environment (`Settings -> Environments -> prod -> Required reviewers`).
 
 Note: required-reviewer protection is only available on **public** repos or
-paid plans (Pro/Team/Enterprise). On a free private repo the API returns
-`422 ... billing plan supports the required reviewers protection rule`. To
-get the gate, either make the repo public or upgrade the plan; until then
-the `prod` environment exists but deploys are not human-gated.
+paid plans (Pro/Team/Enterprise). This repo is public under `tiantan32`, so
+the gate is active — a prod deploy waits for the configured reviewer to
+approve. (It cannot live in an Enterprise Managed Org like `tian-tan_data`,
+which forbids public repos and therefore the reviewer gate.)
 
 The bundle passes `DATABRICKS_HOST` / `DATABRICKS_TOKEN` through to the dbt
 task automatically (dbt reads them via `DBT_HOST` / `DBT_ACCESS_TOKEN`, which
