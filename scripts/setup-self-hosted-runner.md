@@ -83,6 +83,18 @@ Set these under `Settings -> Secrets and variables -> Actions`:
 | `DATABRICKS_HOST_PROD` | deploy prod | `https://fe-vm-ttan-vm.cloud.databricks.com` |
 | `DATABRICKS_TOKEN_PROD` | deploy prod | PAT for the prod workspace |
 
+## GitHub Environments (prod approval gate)
+
+The workflow references two environments, `staging` and `prod`. The prod
+deploy is meant to be gated by a **required reviewer** on the `prod`
+environment (`Settings -> Environments -> prod -> Required reviewers`).
+
+Note: required-reviewer protection is only available on **public** repos or
+paid plans (Pro/Team/Enterprise). On a free private repo the API returns
+`422 ... billing plan supports the required reviewers protection rule`. To
+get the gate, either make the repo public or upgrade the plan; until then
+the `prod` environment exists but deploys are not human-gated.
+
 The bundle passes `DATABRICKS_HOST` / `DATABRICKS_TOKEN` through to the dbt
 task automatically (dbt reads them via `DBT_HOST` / `DBT_ACCESS_TOKEN`, which
 Databricks injects when it runs the `dbt_task`). The SQL warehouse is set by
