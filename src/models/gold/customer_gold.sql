@@ -11,3 +11,5 @@ select
 from {{ ref('customer_silver') }} as customer
 left join {{ ref('account_silver') }} as account
   on customer.cust_id = account.cust_id
+
+-- ci: end-to-end pipeline verification
